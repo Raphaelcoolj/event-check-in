@@ -7,6 +7,7 @@ export interface IInvitationCampaign {
   ownerId: Types.ObjectId;
   campaignName: string;
   tokenHash: string;
+  tokenEncrypted?: string | null;
   kind: "shared" | "individual";
   invitationCategory: string;
   totalAllocations: number;
@@ -38,6 +39,7 @@ const campaignSchema = new Schema<IInvitationCampaign>(
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     campaignName: { type: String, required: true, trim: true, maxlength: 160 },
     tokenHash: { type: String, required: true },
+    tokenEncrypted: { type: String, default: null, select: false },
     kind: {
       type: String,
       enum: ["shared", "individual"],
@@ -69,6 +71,7 @@ const campaignSchema = new Schema<IInvitationCampaign>(
     toJSON: {
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret.tokenHash;
+        delete ret.tokenEncrypted;
         return ret;
       },
     },

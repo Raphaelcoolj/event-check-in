@@ -69,6 +69,22 @@ export function DashboardShell({
     setOpen(false);
   }, [pathname]);
 
+  React.useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -191,15 +207,23 @@ export function DashboardShell({
       </aside>
 
       {open ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dashboard navigation"
+        >
           <button
             type="button"
             aria-label="Close navigation"
             className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-xs flex-col border-r border-border bg-card shadow-lift">
-            <div className="flex h-16 items-center justify-between border-b border-border px-4">
+          <div
+            id="mobile-navigation"
+            className="absolute inset-y-0 left-0 flex w-[min(88vw,20rem)] flex-col border-r border-border bg-card shadow-lift"
+          >
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
               <span className="flex items-center gap-2">
                 <BrandMark />
                 <span className="text-sm font-semibold tracking-tight">Access</span>
@@ -213,14 +237,14 @@ export function DashboardShell({
                 <X />
               </Button>
             </div>
-            <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-3 py-4">
               <Button asChild size="sm" className="w-full justify-start">
                 <Link href="/dashboard/events/new">
                   <Plus /> Create event <LinkPending />
                 </Link>
               </Button>
               {nav}
-              <div className="mt-auto">{account}</div>
+              <div className="mt-auto pt-4">{account}</div>
             </div>
           </div>
         </div>
@@ -234,6 +258,9 @@ export function DashboardShell({
             className="lg:hidden"
             onClick={() => setOpen(true)}
             aria-label="Open navigation"
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            aria-haspopup="dialog"
           >
             <Menu />
           </Button>

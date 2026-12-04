@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/loading-button";
 import { ImageUpload } from "@/components/media/image-upload";
 import { EVENT_CATEGORIES, TIMEZONES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { FormField } from "@/models/types";
 
@@ -106,6 +107,94 @@ function toIso(value: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function splitDateTime(value: string): { date: string; time: string } {
+  const [date = "", time = ""] = value.split("T");
+  return { date: date.slice(0, 10), time: time.slice(0, 5) };
+}
+
+function toLocalInput(value: string): string {
+  if (!value) return "";
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function normalizeInitial(initial: InitialEvent): InitialEvent {
+  return {
+    ...initial,
+    registrationSettings: {
+      ...initial.registrationSettings,
+      deadline: toLocalInput(initial.registrationSettings.deadline),
+    },
+    checkInSettings: {
+      ...initial.checkInSettings,
+      opensAt: toLocalInput(initial.checkInSettings.opensAt),
+      closesAt: toLocalInput(initial.checkInSettings.closesAt),
+    },
+  };
+}
+
+function DateTimeField({
+  id,
+  label,
+  value,
+  onChange,
+  helper,
+  className,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  helper?: string;
+  className?: string;
+}) {
+  const initial = splitDateTime(value);
+  const [date, setDate] = React.useState(initial.date);
+  const [time, setTime] = React.useState(initial.time);
+
+  React.useEffect(() => {
+    const next = splitDateTime(value);
+    setDate(next.date);
+    setTime(next.time);
+  }, [value]);
+
+  function updateDate(nextDate: string) {
+    setDate(nextDate);
+    onChange(nextDate ? `${nextDate}T${time || "00:00"}` : "");
+  }
+
+  function updateTime(nextTime: string) {
+    setTime(nextTime);
+    if (date) onChange(`${date}T${nextTime || "00:00"}`);
+  }
+
+  return (
+    <div className={cn("space-y-2", className)}>
+      <Label htmlFor={id}>{label}</Label>
+      <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-2">
+        <Input
+          id={id}
+          type="date"
+          value={date}
+          onChange={(event) => updateDate(event.target.value)}
+          aria-label={`${label} date`}
+        />
+        <Input
+          type="time"
+          value={time}
+          onChange={(event) => updateTime(event.target.value)}
+          disabled={!date}
+          aria-label={`${label} time`}
+        />
+      </div>
+      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
+    </div>
+  );
+}
+
 export function EventForm({
   mode,
   initial,
@@ -114,7 +203,9 @@ export function EventForm({
   initial?: InitialEvent;
 }) {
   const router = useRouter();
-  const [values, setValues] = React.useState<InitialEvent>(initial ?? DEFAULT);
+  const [values, setValues] = React.useState<InitialEvent>(() =>
+    normalizeInitial(initial ?? DEFAULT),
+  );
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -252,7 +343,7 @@ export function EventForm({
         <CardHeader>
           <CardTitle>Event basics</CardTitle>
           <CardDescription>
-            The name, identity and visual tone your guests will see.
+            The essentials guests will see on the invitation.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -361,7 +452,7 @@ export function EventForm({
               onChange={setCoverImage}
             />
             <p className="text-xs text-muted-foreground">
-              Drag and drop or browse. Recommended 16:7, up to 5MB.
+              Recommended 16:7 · JPG, PNG or WebP · up to 5 MB.
             </p>
           </div>
           <div className="space-y-2 sm:col-span-2">
@@ -372,7 +463,7 @@ export function EventForm({
               onChange={setLogo}
             />
             <p className="text-xs text-muted-foreground">
-              Transparent PNG or WebP works best. Up to 5MB.
+              Transparent PNG or WebP works best · up to 5 MB.
             </p>
           </div>
         </CardContent>
@@ -382,8 +473,7 @@ export function EventForm({
         <CardHeader>
           <CardTitle>Date and venue</CardTitle>
           <CardDescription>
-            Dates are stored as calendar dates so the event does not drift between
-            timezones.
+            When and where the event takes place.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -467,10 +557,9 @@ export function EventForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Capacity and allocation</CardTitle>
+          <CardTitle>Capacity and access</CardTitle>
           <CardDescription>
-            Allocations split the room between public registration and invitation
-            campaigns. Set an allocation to 0 to leave that channel uncapped.
+            Set the room size and how guests can find or receive the invitation.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -498,38 +587,6 @@ export function EventForm({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="registrationAllocation">Public registration allocation</Label>
-            <Input
-              id="registrationAllocation"
-              type="number"
-              min={0}
-              max={100000}
-              value={values.registrationAllocation}
-              onChange={(event) =>
-                set("registrationAllocation", Number(event.target.value))
-              }
-            />
-            <p className="text-xs text-muted-foreground">
-              0 means public registration is limited only by capacity.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="invitationAllocation">Invitation allocation</Label>
-            <Input
-              id="invitationAllocation"
-              type="number"
-              min={0}
-              max={100000}
-              value={values.invitationAllocation}
-              onChange={(event) =>
-                set("invitationAllocation", Number(event.target.value))
-              }
-            />
-            <p className="text-xs text-muted-foreground">
-              0 means campaign creation is not capped.
-            </p>
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="visibility">Visibility</Label>
             <Select
               id="visibility"
@@ -543,6 +600,47 @@ export function EventForm({
               <option value="private">Private — invitation only</option>
             </Select>
           </div>
+          <details className="rounded-lg border border-border bg-muted/20 px-4 py-3 sm:col-span-2">
+            <summary className="cursor-pointer text-sm font-medium">
+              Advanced allocation
+            </summary>
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="registrationAllocation">
+                  Public registration allocation
+                </Label>
+                <Input
+                  id="registrationAllocation"
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={values.registrationAllocation}
+                  onChange={(event) =>
+                    set("registrationAllocation", Number(event.target.value))
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  0 means public registration is limited only by capacity.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invitationAllocation">Invitation allocation</Label>
+                <Input
+                  id="invitationAllocation"
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={values.invitationAllocation}
+                  onChange={(event) =>
+                    set("invitationAllocation", Number(event.target.value))
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  0 means campaign creation is not capped.
+                </p>
+              </div>
+            </div>
+          </details>
         </CardContent>
       </Card>
 
@@ -550,8 +648,7 @@ export function EventForm({
         <CardHeader>
           <CardTitle>Registration rules</CardTitle>
           <CardDescription>
-            Decide who can respond, whether approval is manual, and how many
-            plus-ones a guest may add.
+            Control who can respond and how approvals work.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -619,15 +716,13 @@ export function EventForm({
               }
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="deadline">Registration deadline</Label>
-            <Input
-              id="deadline"
-              type="datetime-local"
-              value={values.registrationSettings.deadline}
-              onChange={(event) => setRegistration("deadline", event.target.value)}
-            />
-          </div>
+          <DateTimeField
+            id="deadline"
+            label="Registration deadline"
+            value={values.registrationSettings.deadline}
+            onChange={(value) => setRegistration("deadline", value)}
+            helper="Guests cannot submit new responses after this date and time."
+          />
           <div className="space-y-2">
             <Label htmlFor="maxRegistrations">Maximum registrations</Label>
             <Input
@@ -668,8 +763,8 @@ export function EventForm({
         <CardHeader>
           <CardTitle>Check-in window</CardTitle>
           <CardDescription>
-            Leave the window blank to allow check-in as soon as the event is
-            published. The event QR can also be revoked independently.
+            Choose when guest verification opens and closes. Leave the window blank
+            to allow check-in for the full event.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 sm:grid-cols-2">
@@ -688,24 +783,20 @@ export function EventForm({
               </span>
             </span>
           </label>
-          <div className="space-y-2">
-            <Label htmlFor="opensAt">Opens at</Label>
-            <Input
-              id="opensAt"
-              type="datetime-local"
-              value={values.checkInSettings.opensAt}
-              onChange={(event) => setCheckIn("opensAt", event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="closesAt">Closes at</Label>
-            <Input
-              id="closesAt"
-              type="datetime-local"
-              value={values.checkInSettings.closesAt}
-              onChange={(event) => setCheckIn("closesAt", event.target.value)}
-            />
-          </div>
+          <DateTimeField
+            id="opensAt"
+            label="Opens"
+            value={values.checkInSettings.opensAt}
+            onChange={(value) => setCheckIn("opensAt", value)}
+            helper="Leave blank to open immediately."
+          />
+          <DateTimeField
+            id="closesAt"
+            label="Closes"
+            value={values.checkInSettings.closesAt}
+            onChange={(value) => setCheckIn("closesAt", value)}
+            helper="Leave blank to stay open."
+          />
         </CardContent>
       </Card>
 

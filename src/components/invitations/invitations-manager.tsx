@@ -57,6 +57,7 @@ type Campaign = {
   expiresAt: string | null;
   status: string;
   message: string;
+  url?: string | null;
   recipient?: { name?: string; email?: string; phone?: string };
   createdAt: string;
 };
@@ -117,6 +118,34 @@ export function InvitationsManager({
   const remaining = invitationAllocation > 0
     ? Math.max(0, invitationAllocation - allocationUsed)
     : null;
+
+  async function reissueLink(campaign: Campaign) {
+    setBusy(`link:${campaign._id}`);
+    try {
+      const response = await fetch(`/api/campaigns/${campaign._id}/link`, {
+        method: "POST",
+      });
+      const json = (await response.json()) as { error?: string; url?: string };
+      if (!response.ok || !json.url) {
+        toast.error(json.error ?? "Could not generate a new link.");
+        return;
+      }
+      setCampaigns((current) =>
+        current.map((item) =>
+          item._id === campaign._id ? { ...item, url: json.url } : item,
+        ),
+      );
+      setCreatedLinks((current) => [
+        { name: campaign.campaignName, url: json.url!, kind: campaign.kind },
+        ...current.filter((link) => link.url !== json.url),
+      ]);
+      toast.success("New guest link generated. The previous link no longer works.");
+    } catch {
+      toast.error("Network error. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function revoke() {
     if (!revokeTarget) return;
@@ -322,6 +351,45 @@ export function InvitationsManager({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                </div>
+
+                <div className="mt-4 rounded-lg border border-border bg-background/60 p-3">
+                  {campaign.url ? (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          Guest link
+                        </p>
+                        <p className="mt-1 break-all font-mono text-[11px] leading-relaxed">
+                          {campaign.url}
+                        </p>
+                      </div>
+                      <CopyButton value={campaign.url} label="Copy link" />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-medium">Guest link unavailable</p>
+                        <p className="text-xs text-muted-foreground">
+                          This campaign was created before links could be recovered.
+                          Generate a new link to share it.
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => reissueLink(campaign)}
+                        disabled={busy === `link:${campaign._id}` || campaign.status === "revoked"}
+                      >
+                        <RefreshCw
+                          className={
+                            busy === `link:${campaign._id}` ? "animate-spin" : undefined
+                          }
+                        />
+                        Generate link
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">

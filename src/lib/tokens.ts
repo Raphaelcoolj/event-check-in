@@ -1,4 +1,11 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomInt,
+} from "node:crypto";
+import { getAuthSecret } from "@/lib/env";
 
 const REFERENCE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -8,6 +15,46 @@ export function generateToken(bytes = 32): string {
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function tokenEncryptionKey(): Buffer {
+  return createHash("sha256")
+    .update(Buffer.from(getAuthSecret()))
+    .digest();
+}
+
+export function encryptToken(token: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", tokenEncryptionKey(), iv);
+  const encrypted = Buffer.concat([
+    cipher.update(token, "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    encrypted.toString("base64url"),
+  ].join(".");
+}
+
+export function decryptToken(payload: string | null | undefined): string | null {
+  if (!payload) return null;
+  try {
+    const [ivPart, tagPart, dataPart] = payload.split(".");
+    if (!ivPart || !tagPart || !dataPart) return null;
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      tokenEncryptionKey(),
+      Buffer.from(ivPart, "base64url"),
+    );
+    decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataPart, "base64url")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    return null;
+  }
 }
 
 export function randomCode(length: number, alphabet = REFERENCE_ALPHABET): string {

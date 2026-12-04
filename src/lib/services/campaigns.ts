@@ -1,10 +1,11 @@
 import type { z } from "zod";
 import type { HydratedDocument } from "mongoose";
 import { dbConnect } from "@/lib/db";
-import { generateToken, hashToken } from "@/lib/tokens";
+import { decryptToken, encryptToken, generateToken, hashToken } from "@/lib/tokens";
 import { writeAudit } from "@/lib/audit";
 import { countCampaignAllocation } from "@/lib/services/events";
 import type { IEvent } from "@/models/Event";
+import { getAppUrl } from "@/lib/env";
 import {
   InvitationCampaign,
   type IInvitationCampaign,
@@ -61,6 +62,7 @@ export async function createCampaign(
     ownerId: event.ownerId,
     campaignName: input.campaignName,
     tokenHash,
+    tokenEncrypted: encryptToken(token),
     kind: input.kind,
     invitationCategory: input.invitationCategory,
     totalAllocations: input.totalAllocations,
@@ -177,4 +179,40 @@ export async function revokeCampaign(
 
 export function campaignPath(token: string, appUrl: string): string {
   return `${appUrl.replace(/\/$/, "")}/i/${token}`;
+}
+
+export function campaignUrlFromRecord(campaign: {
+  tokenEncrypted?: string | null;
+}): string | null {
+  const token = decryptToken(campaign.tokenEncrypted);
+  return token ? campaignPath(token, getAppUrl()) : null;
+}
+
+export async function reissueCampaignToken(
+  campaign: HydratedDocument<IInvitationCampaign>,
+  actorId: string,
+): Promise<string> {
+  await dbConnect();
+  if (campaign.status === "revoked") {
+    throw new CampaignError(
+      "Revoked campaigns cannot be reissued.",
+      409,
+      "CAMPAIGN_REVOKED",
+    );
+  }
+
+  const token = generateToken(32);
+  campaign.tokenHash = hashToken(token);
+  campaign.tokenEncrypted = encryptToken(token);
+  await campaign.save();
+
+  await writeAudit({
+    eventId: campaign.eventId.toString(),
+    actorId,
+    action: "invitation.link_reissued",
+    targetType: "invitation_campaign",
+    targetId: campaign._id.toString(),
+  });
+
+  return campaignPath(token, getAppUrl());
 }

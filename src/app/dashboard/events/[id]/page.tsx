@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getAccessibleEvent } from "@/lib/access";
+import { canManageGuests, getAccessibleEvent } from "@/lib/access";
 import { getEventAnalytics } from "@/lib/services/analytics";
 import { StatCard } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import { TrendChart, DistributionChart } from "@/components/charts/charts";
 import { formatEventDateLong } from "@/lib/date";
 import { formatNumber, formatPercent } from "@/lib/utils";
 import { getAppUrl } from "@/lib/env";
+import { InvitationCampaign } from "@/models/InvitationCampaign";
+import { campaignUrlFromRecord } from "@/lib/services/campaigns";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,23 @@ export default async function EventOverviewPage({
   const analytics = await getEventAnalytics(id);
   const { event, role } = access;
   const publicUrl = `${getAppUrl()}/e/${event.slug}`;
+  const canShare = canManageGuests(role);
+  const campaignLinks = canShare
+    ? (
+        await InvitationCampaign.find({ eventId: id, status: "active" })
+          .select("+tokenEncrypted campaignName kind")
+          .sort({ createdAt: -1 })
+          .limit(3)
+          .lean()
+      )
+        .map((campaign) => ({
+          id: campaign._id.toString(),
+          name: campaign.campaignName,
+          kind: campaign.kind,
+          url: campaignUrlFromRecord(campaign),
+        }))
+        .filter((campaign) => Boolean(campaign.url))
+    : [];
 
   const rsvpData = [
     { name: "Accepted", count: analytics.totals.accepted },
@@ -75,6 +94,101 @@ export default async function EventOverviewPage({
         />
       </div>
 
+      {canShare ? (
+        <div className="rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">Guest links</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Copy a link below and send it directly to your guests.
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/events/${id}/invitations`}>
+                <Send /> Manage invitations
+              </Link>
+            </Button>
+          </div>
+
+          <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-lg border border-border bg-background/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">Public invitation</p>
+                  <p className="text-xs text-muted-foreground">
+                    One reusable link for open registration.
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    event.registrationSettings.publicEnabled ? "success" : "secondary"
+                  }
+                >
+                  {event.registrationSettings.publicEnabled ? "Open" : "Closed"}
+                </Badge>
+              </div>
+              <p className="mt-3 break-all rounded-md bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed">
+                {publicUrl}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <CopyButton value={publicUrl} label="Copy link" />
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/e/${event.slug}`} target="_blank">
+                    Preview <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+              {!event.registrationSettings.publicEnabled ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Enable public registration in event settings to accept responses
+                  from this link.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="rounded-lg border border-border bg-background/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">Private invitation links</p>
+                  <p className="text-xs text-muted-foreground">
+                    Personal or shared links for invited guests.
+                  </p>
+                </div>
+                <Badge variant="outline">{campaignLinks.length}</Badge>
+              </div>
+              <div className="mt-3 space-y-2">
+                {campaignLinks.length ? (
+                  campaignLinks.map((campaign) => (
+                    <div
+                      key={campaign.id}
+                      className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium">{campaign.name}</p>
+                        <p className="truncate font-mono text-[10px] text-muted-foreground">
+                          {campaign.url}
+                        </p>
+                      </div>
+                      <CopyButton value={campaign.url!} label="Copy" />
+                    </div>
+                  ))
+                ) : (
+                  <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                    No active private links yet. Create one to invite specific
+                    guests.
+                  </p>
+                )}
+              </div>
+              <Button asChild size="sm" className="mt-3 w-full">
+                <Link href={`/dashboard/events/${id}/invitations`}>
+                  <Send /> Create private invitation
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <div className="rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -112,7 +226,7 @@ export default async function EventOverviewPage({
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold tracking-tight">Event details</h2>
@@ -228,52 +342,6 @@ export default async function EventOverviewPage({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
-          <h2 className="text-base font-semibold tracking-tight">Public registration</h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {event.registrationSettings.publicEnabled
-              ? "The public registration page is open while allocations remain."
-              : "Public registration is currently closed for this event."}
-          </p>
-          <div className="mt-3 rounded-lg border border-border bg-background/60 p-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Public link
-            </p>
-            <p className="mt-1 break-all font-mono text-[11px] leading-relaxed text-foreground">
-              {publicUrl}
-            </p>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <CopyButton value={publicUrl} label="Copy link" />
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/e/${event.slug}`} target="_blank">
-                Preview <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-          <div className="mt-4 space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-            <p className="flex items-center justify-between">
-              <span>Approval mode</span>
-              <Badge
-                variant={
-                  event.registrationSettings.approvalMode === "auto"
-                    ? "success"
-                    : "warning"
-                }
-              >
-                {event.registrationSettings.approvalMode === "auto"
-                  ? "Automatic"
-                  : "Manual"}
-              </Badge>
-            </p>
-            <p className="flex items-center justify-between">
-              <span>Check-in</span>
-              <Badge variant={event.checkInSettings.enabled ? "success" : "secondary"}>
-                {event.checkInSettings.enabled ? "Enabled" : "Disabled"}
-              </Badge>
-            </p>
-          </div>
-        </div>
       </div>
 
       <div className="rounded-xl border border-border bg-card shadow-card">

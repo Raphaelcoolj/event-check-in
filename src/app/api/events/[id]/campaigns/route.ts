@@ -10,6 +10,7 @@ import { getAccessibleEvent, canManageGuests } from "@/lib/access";
 import {
   CampaignError,
   campaignPath,
+  campaignUrlFromRecord,
   createCampaign,
 } from "@/lib/services/campaigns";
 import { getAppUrl } from "@/lib/env";
@@ -27,18 +28,24 @@ export async function GET(
     const { id } = await params;
 
     const access = await getAccessibleEvent(id, auth.user.id);
-    if (!access) return jsonError("Event not found.", 404);
+    if (!access || !canManageGuests(access.role)) {
+      return jsonError("Event not found or you do not have permission.", 404);
+    }
 
     await dbConnect();
     const campaigns = await InvitationCampaign.find({ eventId: id })
+      .select("+tokenEncrypted")
       .sort({ createdAt: -1 })
       .lean();
 
     return jsonOk({
-      campaigns: campaigns.map((campaign) => ({
-        ...campaign,
-        tokenHash: undefined,
-      })),
+      campaigns: campaigns.map((campaign) => {
+        const { tokenHash: _tokenHash, tokenEncrypted, ...rest } = campaign;
+        return {
+          ...rest,
+          url: campaignUrlFromRecord({ tokenEncrypted }),
+        };
+      }),
     });
   } catch (error) {
     console.error("[campaigns:list]", error);
