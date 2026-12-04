@@ -481,6 +481,118 @@ export function InvitationsManager({
   );
 }
 
+
+function ExpiresAtInput({
+  id,
+  label,
+  value,
+  onChange,
+  helper,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  helper?: string;
+}) {
+  const initialParts = value ? value.split("T") : ["", ""];
+  const initialHour = initialParts[1] ? Number(initialParts[1].slice(0, 2)) : 12;
+  const [date, setDate] = React.useState(initialParts[0]?.slice(0, 10) ?? "");
+  const [hour, setHour] = React.useState(
+    initialHour === 0 ? 12 : initialHour > 12 ? initialHour - 12 : initialHour,
+  );
+  const [minute, setMinute] = React.useState(
+    initialParts[1] ? initialParts[1].slice(3, 5) : "00",
+  );
+  const [period, setPeriod] = React.useState(
+    initialParts[1] ? (Number(initialParts[1].slice(0, 2)) >= 12 ? "PM" : "AM") : "AM",
+  );
+
+  React.useEffect(() => {
+    const parts = value ? value.split("T") : ["", ""];
+    setDate(parts[0]?.slice(0, 10) ?? "");
+    if (parts[1]) {
+      const h = Number(parts[1].slice(0, 2));
+      setHour(h === 0 ? 12 : h > 12 ? h - 12 : h);
+      setMinute(parts[1].slice(3, 5));
+      setPeriod(h >= 12 ? "PM" : "AM");
+    }
+  }, [value]);
+
+  function composed() {
+    if (!date) return "";
+    const h = Number(hour);
+    let h24 = h === 12 ? 0 : h;
+    if (period === "PM") h24 += 12;
+    return `${date}T${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+
+  function updateDate(next: string) {
+    setDate(next);
+    onChange(next ? composed() : "");
+  }
+
+  function updateTime() {
+    if (!date) return;
+    onChange(composed());
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="grid grid-cols-[1fr_95px_95px_70px] gap-2">
+        <Input
+          id={id}
+          type="date"
+          value={date}
+          onChange={(event) => updateDate(event.target.value)}
+          aria-label={`${label} date`}
+        />
+        <select
+          value={String(hour).padStart(2, "0")}
+          onChange={(event) => {
+            setHour(Number(event.target.value));
+            updateTime();
+          }}
+          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
+        >
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => (
+            <option key={h} value={String(h).padStart(2, "0")}>
+              {String(h).padStart(2, "0")}
+            </option>
+          ))}
+        </select>
+        <select
+          value={minute}
+          onChange={(event) => {
+            setMinute(event.target.value);
+            updateTime();
+          }}
+          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
+        >
+          {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
+            <option key={m} value={String(m).padStart(2, "0")}>
+              {String(m).padStart(2, "0")}
+            </option>
+          ))}
+        </select>
+        <select
+          value={period}
+          onChange={(event) => {
+            setPeriod(event.target.value);
+            updateTime();
+          }}
+          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
+        >
+          <option value="AM">AM</option>
+          <option value="PM">PM</option>
+        </select>
+      </div>
+      {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
+    </div>
+  );
+}
+
 function CreateCampaignDialog({
   open,
   onOpenChange,
@@ -497,11 +609,13 @@ function CreateCampaignDialog({
   const [kind, setKind] = React.useState<"shared" | "individual">("shared");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = React.useState("");
 
   React.useEffect(() => {
     if (open) {
       setKind("shared");
       setError(null);
+      setExpiresAt("");
     }
   }, [open]);
 
@@ -520,7 +634,7 @@ function CreateCampaignDialog({
           invitationCategory: data.get("invitationCategory"),
           totalAllocations: kind === "individual" ? 1 : Number(data.get("totalAllocations")),
           plusOnesAllowed: kind === "individual" ? 0 : Number(data.get("plusOnesAllowed")),
-          expiresAt: data.get("expiresAt") || null,
+          expiresAt: expiresAt || null,
           message: data.get("message") ?? "",
         }),
       });
@@ -657,8 +771,13 @@ function CreateCampaignDialog({
               </>
             )}
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="expiresAt">Expires at (optional)</Label>
-              <Input id="expiresAt" name="expiresAt" type="datetime-local" />
+              <ExpiresAtInput
+                id="expiresAt"
+                label="Expires at (optional)"
+                value={expiresAt}
+                onChange={setExpiresAt}
+                helper="Leave blank for no expiry."
+              />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="message">Invitation message (optional)</Label>
