@@ -522,9 +522,6 @@ function CreateCampaignDialog({
           plusOnesAllowed: kind === "individual" ? 0 : Number(data.get("plusOnesAllowed")),
           expiresAt: data.get("expiresAt") || null,
           message: data.get("message") ?? "",
-          recipientName: data.get("recipientName") ?? "",
-          recipientEmail: data.get("recipientEmail") ?? "",
-          recipientPhone: data.get("recipientPhone") ?? "",
         }),
       });
       const json = (await response.json()) as {
@@ -553,7 +550,7 @@ function CreateCampaignDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-8 sm:px-6 sm:pb-10 sm:max-w-xl sm:rounded-2xl">
         <DialogHeader>
           <DialogTitle>New invitation</DialogTitle>
           <DialogDescription>
@@ -650,31 +647,10 @@ function CreateCampaignDialog({
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="recipientName">Recipient name</Label>
-                  <Input
-                    id="recipientName"
-                    name="recipientName"
-                    placeholder="Ada Nwosu"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="recipientEmail">Recipient email</Label>
-                  <Input
-                    id="recipientEmail"
-                    name="recipientEmail"
-                    type="email"
-                    placeholder="ada@example.com"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="recipientPhone">Recipient phone</Label>
-                  <Input
-                    id="recipientPhone"
-                    name="recipientPhone"
-                    type="tel"
-                    placeholder="+234…"
-                  />
+                  <p className="text-xs text-muted-foreground">
+                    Individual links are answered by the guest themselves — the
+                    guest provides their name, email and phone when they respond.
+                  </p>
                 </div>
               </>
             )}
@@ -755,7 +731,7 @@ function EditCampaignDialog({
 
   return (
     <Dialog open={Boolean(campaign)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-8 sm:px-6 sm:pb-10 sm:max-w-lg sm:rounded-2xl">
         <DialogHeader>
           <DialogTitle>Edit invitation</DialogTitle>
           <DialogDescription>

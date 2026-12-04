@@ -239,8 +239,6 @@ export default async function InvitationPage({
                 plusOnesAllowed={plusOnes}
                 approvalMode={event.registrationSettings.approvalMode}
                 customFormFields={event.registrationSettings.customFormFields}
-                defaultName={campaign.recipient?.name ?? ""}
-                defaultEmail={campaign.recipient?.email ?? ""}
               />
             </div>
           )}
