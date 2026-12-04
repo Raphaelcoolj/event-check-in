@@ -47,22 +47,26 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
 });
 
+const imageUrl = z
+  .string()
+  .max(2000)
+  .refine(
+    (value) => /^https?:\/\//.test(value) || /^\/[^\s]+$/.test(value),
+    "Enter a valid image URL.",
+  );
+
 export const accountUpdateSchema = z
   .object({
     name: nameSchema.optional(),
     email: emailSchema.optional(),
-    profileImageUrl: z.string().url().max(2000).nullable().optional(),
+    profileImageUrl: imageUrl.nullable().optional(),
     currentPassword: z.string().max(128).optional(),
     newPassword: passwordSchema.optional(),
   })
-  .refine(
-    (data) =>
-      !data.newPassword && !data.email ? true : Boolean(data.currentPassword),
-    {
-      message: "Enter your current password to change email or password.",
-      path: ["currentPassword"],
-    },
-  )
+  .refine((data) => !data.newPassword || Boolean(data.currentPassword), {
+    message: "Enter your current password to change your password.",
+    path: ["currentPassword"],
+  })
   .refine((data) => !data.newPassword || data.newPassword !== data.currentPassword, {
     message: "Choose a password different from your current one.",
     path: ["newPassword"],
@@ -78,7 +82,7 @@ const optionalDate = z
   });
 
 const optionalUrl = z
-  .union([z.string().url().max(2000), z.literal(""), z.null()])
+  .union([imageUrl, z.literal(""), z.null()])
   .optional()
   .transform((value) => (value ? value : null));
 

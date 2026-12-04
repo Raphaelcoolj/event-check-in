@@ -17,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
+import { ImageUpload } from "@/components/media/image-upload";
 import type { SafeUser } from "@/lib/auth";
 
 export function AccountSettings({ user }: { user: SafeUser }) {
@@ -110,11 +110,19 @@ export function AccountSettings({ user }: { user: SafeUser }) {
         <CardContent>
           <form onSubmit={updateProfile} className="space-y-4">
             {profileError ? <Alert variant="error">{profileError}</Alert> : null}
-            <div className="flex items-center gap-3">
-              <Avatar name={user.name} src={profileImage} className="h-12 w-12" />
-              <div className="text-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <ImageUpload
+                kind="avatar"
+                value={profileImage}
+                onChange={(url) => setProfileImage(url)}
+                className="w-24 shrink-0"
+              />
+              <div className="min-w-0 text-sm">
                 <p className="font-medium">{user.name}</p>
-                <p className="text-muted-foreground">{user.email}</p>
+                <p className="truncate text-muted-foreground">{user.email}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Drag a square image onto the tile to change it.
+                </p>
               </div>
             </div>
             <div className="space-y-2">
@@ -137,16 +145,7 @@ export function AccountSettings({ user }: { user: SafeUser }) {
                 required
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="profile-image">Profile image URL</Label>
-              <Input
-                id="profile-image"
-                value={profileImage}
-                onChange={(event) => setProfileImage(event.target.value)}
-                placeholder="https://…"
-                type="url"
-              />
-            </div>
+
             <div className="space-y-2">
               <Label htmlFor="profile-current">Current password</Label>
               <PasswordInput

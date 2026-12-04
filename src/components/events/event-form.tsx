@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/loading-button";
+import { ImageUpload } from "@/components/media/image-upload";
 import { EVENT_CATEGORIES, TIMEZONES } from "@/lib/constants";
 import { toast } from "sonner";
 import type { FormField } from "@/models/types";
@@ -119,6 +120,22 @@ export function EventForm({
 
   function set<K extends keyof InitialEvent>(key: K, value: InitialEvent[K]) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function setCoverImage(url: string, publicId?: string) {
+    setValues((current) => ({
+      ...current,
+      coverImageUrl: url,
+      coverImagePublicId: publicId ?? "",
+    }));
+  }
+
+  function setLogo(url: string, publicId?: string) {
+    setValues((current) => ({
+      ...current,
+      logoUrl: url,
+      logoPublicId: publicId ?? "",
+    }));
   }
 
   function setRegistration<K extends keyof InitialEvent["registrationSettings"]>(
@@ -336,25 +353,27 @@ export function EventForm({
               />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="coverImageUrl">Cover image URL</Label>
-            <Input
-              id="coverImageUrl"
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Cover image</Label>
+            <ImageUpload
+              kind="cover"
               value={values.coverImageUrl}
-              onChange={(event) => set("coverImageUrl", event.target.value)}
-              placeholder="https://…"
-              type="url"
+              onChange={setCoverImage}
             />
+            <p className="text-xs text-muted-foreground">
+              Drag and drop or browse. Recommended 16:7, up to 5MB.
+            </p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="logoUrl">Logo URL</Label>
-            <Input
-              id="logoUrl"
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Event logo</Label>
+            <ImageUpload
+              kind="logo"
               value={values.logoUrl}
-              onChange={(event) => set("logoUrl", event.target.value)}
-              placeholder="https://…"
-              type="url"
+              onChange={setLogo}
             />
+            <p className="text-xs text-muted-foreground">
+              Transparent PNG or WebP works best. Up to 5MB.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -690,11 +709,20 @@ export function EventForm({
         </CardContent>
       </Card>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-2 border-t border-border bg-background/90 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.back()}
+          className="w-full sm:w-auto"
+        >
           Cancel
         </Button>
-        <LoadingButton type="submit" loading={loading}>
+        <LoadingButton
+          type="submit"
+          loading={loading}
+          className="w-full sm:w-auto"
+        >
           {mode === "create" ? "Create event" : "Save changes"}
         </LoadingButton>
       </div>

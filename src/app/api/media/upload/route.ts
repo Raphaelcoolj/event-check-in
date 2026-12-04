@@ -6,6 +6,8 @@ import {
   requireApiUser,
 } from "@/lib/api";
 import { isCloudinaryConfigured, getEnv } from "@/lib/env";
+import { dbConnect } from "@/lib/db";
+import { StoredMedia } from "@/models/StoredMedia";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -16,14 +18,6 @@ export async function POST(request: Request) {
     if (originError) return originError;
     const auth = await requireApiUser();
     if ("response" in auth) return auth.response;
-
-    if (!isCloudinaryConfigured()) {
-      return jsonError(
-        "Cloudinary is not configured. Paste an image URL instead or add Cloudinary environment variables.",
-        503,
-        { code: "CLOUDINARY_NOT_CONFIGURED" },
-      );
-    }
 
     const form = await request.formData();
     const file = form.get("file");
@@ -38,6 +32,26 @@ export async function POST(request: Request) {
     if (file.size > MAX_BYTES) {
       return jsonError("Images must be 5MB or smaller.", 422, {
         code: "FILE_TOO_LARGE",
+      });
+    }
+
+    if (!isCloudinaryConfigured()) {
+      await dbConnect();
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const media = await StoredMedia.create({
+        ownerId: auth.user.id,
+        mimeType: file.type,
+        size: buffer.byteLength,
+        originalName: file.name,
+        data: buffer,
+      });
+
+      return jsonOk({
+        asset: {
+          secureUrl: `/api/media/${media._id.toString()}`,
+          publicId: `stored:${media._id.toString()}`,
+          resourceType: "image",
+        },
       });
     }
 

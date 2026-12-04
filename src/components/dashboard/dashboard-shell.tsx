@@ -3,12 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useLinkStatus } from "next/link";
 import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Mail,
   Menu,
@@ -41,6 +43,11 @@ const NAV = [
   { href: "/dashboard/team", label: "Team", icon: Ticket },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
+
+function LinkPending() {
+  const { pending } = useLinkStatus();
+  return pending ? <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" /> : null;
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === "/dashboard";
@@ -164,7 +171,7 @@ export function DashboardShell({
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
           <Button asChild className="w-full justify-start" size="sm">
             <Link href="/dashboard/events/new">
-              <Plus /> Create event
+              <Plus /> Create event <LinkPending />
             </Link>
           </Button>
           {nav}
@@ -209,7 +216,7 @@ export function DashboardShell({
             <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
               <Button asChild size="sm" className="w-full justify-start">
                 <Link href="/dashboard/events/new">
-                  <Plus /> Create event
+                  <Plus /> Create event <LinkPending />
                 </Link>
               </Button>
               {nav}
@@ -245,6 +252,11 @@ export function DashboardShell({
             <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
               <Link href="/dashboard/events/new">
                 <Plus /> New event
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="icon-sm" className="sm:hidden">
+              <Link href="/dashboard/events/new" aria-label="New event">
+                <Plus />
               </Link>
             </Button>
             <Button asChild size="sm">
