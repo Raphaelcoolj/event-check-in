@@ -495,98 +495,130 @@ function ExpiresAtInput({
   onChange: (value: string) => void;
   helper?: string;
 }) {
-  const initialParts = value ? value.split("T") : ["", ""];
-  const initialHour = initialParts[1] ? Number(initialParts[1].slice(0, 2)) : 12;
-  const [date, setDate] = React.useState(initialParts[0]?.slice(0, 10) ?? "");
+  const initialValue = value ? new Date(value) : null;
+  const [date, setDate] = React.useState(
+    initialValue && !Number.isNaN(initialValue.getTime())
+      ? `${initialValue.getFullYear()}-${String(initialValue.getMonth() + 1).padStart(2, "0")}-${String(initialValue.getDate()).padStart(2, "0")}`
+      : "",
+  );
   const [hour, setHour] = React.useState(
-    initialHour === 0 ? 12 : initialHour > 12 ? initialHour - 12 : initialHour,
+    initialValue
+      ? initialValue.getHours() % 12 || 12
+      : 12,
   );
   const [minute, setMinute] = React.useState(
-    initialParts[1] ? initialParts[1].slice(3, 5) : "00",
+    initialValue ? String(initialValue.getMinutes()).padStart(2, "0") : "00",
   );
   const [period, setPeriod] = React.useState(
-    initialParts[1] ? (Number(initialParts[1].slice(0, 2)) >= 12 ? "PM" : "AM") : "AM",
+    initialValue && initialValue.getHours() >= 12 ? "PM" : "AM",
   );
 
   React.useEffect(() => {
-    const parts = value ? value.split("T") : ["", ""];
-    setDate(parts[0]?.slice(0, 10) ?? "");
-    if (parts[1]) {
-      const h = Number(parts[1].slice(0, 2));
-      setHour(h === 0 ? 12 : h > 12 ? h - 12 : h);
-      setMinute(parts[1].slice(3, 5));
-      setPeriod(h >= 12 ? "PM" : "AM");
+    if (!value) {
+      setDate("");
+      return;
     }
+    const next = new Date(value);
+    if (Number.isNaN(next.getTime())) return;
+    setDate(
+      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`,
+    );
+    setHour(next.getHours() % 12 || 12);
+    setMinute(String(next.getMinutes()).padStart(2, "0"));
+    setPeriod(next.getHours() >= 12 ? "PM" : "AM");
   }, [value]);
 
-  function composed() {
-    if (!date) return "";
-    const h = Number(hour);
-    let h24 = h === 12 ? 0 : h;
-    if (period === "PM") h24 += 12;
-    return `${date}T${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  function compose(
+    nextDate: string,
+    nextHour: number,
+    nextMinute: string,
+    nextPeriod: string,
+  ) {
+    if (!nextDate) return "";
+    const [year, month, day] = nextDate.split("-").map(Number);
+    const hour24 = (nextHour % 12) + (nextPeriod === "PM" ? 12 : 0);
+    const selectedDate = new Date(0);
+    selectedDate.setFullYear(year, month - 1, day);
+    selectedDate.setHours(hour24, Number(nextMinute), 0, 0);
+    return selectedDate.toISOString();
   }
 
   function updateDate(next: string) {
     setDate(next);
-    onChange(next ? composed() : "");
+    onChange(compose(next, hour, minute, period));
   }
 
-  function updateTime() {
-    if (!date) return;
-    onChange(composed());
+  function updateTime(
+    nextHour = hour,
+    nextMinute = minute,
+    nextPeriod = period,
+  ) {
+    onChange(compose(date, nextHour, nextMinute, nextPeriod));
   }
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="grid grid-cols-[1fr_95px_95px_70px] gap-2">
+      <p className="text-sm font-medium">{label}</p>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_4.5rem]">
         <Input
           id={id}
           type="date"
           value={date}
           onChange={(event) => updateDate(event.target.value)}
-          aria-label={`${label} date`}
+          aria-label="Expiration date"
+          className="col-span-3 sm:col-span-1"
         />
-        <select
-          value={String(hour).padStart(2, "0")}
-          onChange={(event) => {
-            setHour(Number(event.target.value));
-            updateTime();
-          }}
-          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
-        >
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => (
-            <option key={h} value={String(h).padStart(2, "0")}>
-              {String(h).padStart(2, "0")}
-            </option>
-          ))}
-        </select>
-        <select
-          value={minute}
-          onChange={(event) => {
-            setMinute(event.target.value);
-            updateTime();
-          }}
-          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
-        >
-          {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
-            <option key={m} value={String(m).padStart(2, "0")}>
-              {String(m).padStart(2, "0")}
-            </option>
-          ))}
-        </select>
-        <select
-          value={period}
-          onChange={(event) => {
-            setPeriod(event.target.value);
-            updateTime();
-          }}
-          className="flex h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/20"
-        >
-          <option value="AM">AM</option>
-          <option value="PM">PM</option>
-        </select>
+        <label className="space-y-1">
+          <span className="block text-xs text-muted-foreground">Hour</span>
+          <select
+            value={String(hour).padStart(2, "0")}
+            onChange={(event) => {
+              const next = Number(event.target.value);
+              setHour(next);
+              updateTime(next);
+            }}
+            className="flex h-11 w-full rounded-lg border border-input bg-card px-2 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => (
+              <option key={h} value={String(h).padStart(2, "0")}>
+                {h}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1">
+          <span className="block text-xs text-muted-foreground">Minute</span>
+          <select
+            value={minute}
+            onChange={(event) => {
+              const next = event.target.value;
+              setMinute(next);
+              updateTime(hour, next);
+            }}
+            className="flex h-11 w-full rounded-lg border border-input bg-card px-2 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+          >
+            {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
+              <option key={m} value={String(m).padStart(2, "0")}>
+                {String(m).padStart(2, "0")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1">
+          <span className="block text-xs text-muted-foreground">AM/PM</span>
+          <select
+            value={period}
+            onChange={(event) => {
+              const next = event.target.value;
+              setPeriod(next);
+              updateTime(hour, minute, next);
+            }}
+            className="flex h-11 w-full rounded-lg border border-input bg-card px-2 py-2 text-sm shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+          >
+            <option value="AM">AM</option>
+            <option value="PM">PM</option>
+          </select>
+        </label>
       </div>
       {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
     </div>
@@ -609,12 +641,24 @@ function CreateCampaignDialog({
   const [kind, setKind] = React.useState<"shared" | "individual">("shared");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [expiresAt, setExpiresAt] = React.useState("");
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  function clearFieldError(field: string) {
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    setError(null);
+  }
 
   React.useEffect(() => {
     if (open) {
       setKind("shared");
       setError(null);
+      setFieldErrors({});
       setExpiresAt("");
     }
   }, [open]);
@@ -623,34 +667,63 @@ function CreateCampaignDialog({
     event.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors({});
     const data = new FormData(event.currentTarget);
+    const campaignName = String(data.get("campaignName") ?? "").trim();
     try {
-      const response = await fetch(`/api/events/${eventId}/campaigns`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind,
-          campaignName: data.get("campaignName"),
-          invitationCategory: data.get("invitationCategory"),
-          totalAllocations: kind === "individual" ? 1 : Number(data.get("totalAllocations")),
-          plusOnesAllowed: kind === "individual" ? 0 : Number(data.get("plusOnesAllowed")),
-          expiresAt: expiresAt || null,
-          message: data.get("message") ?? "",
-        }),
-      });
+      const response = await fetch(
+        `/api/events/${eventId}/${kind === "individual" ? "invitations" : "campaigns"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind,
+            campaignName,
+            invitationCategory: data.get("invitationCategory"),
+            totalAllocations:
+              kind === "individual"
+                ? 1
+                : Number(data.get("totalAllocations")),
+            plusOnesAllowed:
+              kind === "individual" ? 0 : Number(data.get("plusOnesAllowed")),
+            expiresAt: expiresAt || null,
+            message: data.get("message") ?? "",
+            recipientName: data.get("recipientName") ?? "",
+            recipientEmail: data.get("recipientEmail") ?? "",
+            recipientPhone: data.get("recipientPhone") ?? "",
+          }),
+        },
+      );
       const json = (await response.json()) as {
         error?: string;
+        details?: { path: string; message: string }[];
         url?: string;
         campaign?: { campaignName: string };
+        invitation?: { campaignName: string };
       };
       if (!response.ok) {
-        setError(json.error ?? "Could not create the invitation.");
+        const issues = Array.isArray(json.details) ? json.details : [];
+        if (issues.length > 0) {
+          setFieldErrors(
+            Object.fromEntries(issues.map((issue) => [issue.path, issue.message])),
+          );
+          setError("Review the highlighted fields and try again.");
+          const firstField = formRef.current?.elements.namedItem(issues[0].path);
+          if (firstField instanceof HTMLElement) {
+            requestAnimationFrame(() => firstField.focus());
+          }
+        } else {
+          setError(json.error ?? "Could not create the invitation.");
+        }
         setLoading(false);
         return;
       }
       if (json.url) {
         onCreated({
-          name: json.campaign?.campaignName ?? String(data.get("campaignName")),
+          name:
+            json.campaign?.campaignName ??
+            json.invitation?.campaignName ??
+            campaignName,
           url: json.url,
           kind,
         });
@@ -665,7 +738,7 @@ function CreateCampaignDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[calc(100vh-3rem)] overflow-y-auto p-6 sm:p-8 sm:max-w-xl sm:rounded-2xl"
+        className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] overflow-y-auto overscroll-contain p-4 sm:w-[calc(100%-2rem)] sm:max-w-xl sm:p-8"
       >
         <DialogHeader>
           <DialogTitle>New invitation</DialogTitle>
@@ -674,9 +747,9 @@ function CreateCampaignDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
+        <form ref={formRef} onSubmit={submit} className="space-y-4">
           {error ? (
-            <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {error}
             </p>
           ) : null}
@@ -694,7 +767,11 @@ function CreateCampaignDialog({
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => setKind(option.value)}
+                  onClick={() => {
+                    setKind(option.value);
+                    setError(null);
+                    setFieldErrors({});
+                  }}
                   aria-pressed={active}
                   className={
                     active
@@ -710,14 +787,28 @@ function CreateCampaignDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="campaignName">Campaign name</Label>
+              <Label htmlFor="campaignName">
+                {kind === "shared" ? "Campaign name" : "Invitation name"}
+              </Label>
               <Input
                 id="campaignName"
                 name="campaignName"
-                placeholder="VIP table · September"
+                placeholder={
+                  kind === "shared" ? "VIP table · September" : "Alex's invitation"
+                }
                 required
                 minLength={2}
+                aria-invalid={Boolean(fieldErrors.campaignName)}
+                aria-describedby={
+                  fieldErrors.campaignName ? "campaignName-error" : undefined
+                }
+                onChange={() => clearFieldError("campaignName")}
               />
+              {fieldErrors.campaignName ? (
+                <p id="campaignName-error" className="text-xs text-destructive">
+                  {fieldErrors.campaignName}
+                </p>
+              ) : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="invitationCategory">Category</Label>
@@ -731,22 +822,44 @@ function CreateCampaignDialog({
             </div>
             {kind === "shared" ? (
               <>
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="totalAllocations">Allocations</Label>
-                  <Input
-                    id="totalAllocations"
-                    name="totalAllocations"
-                    type="number"
-                    min={1}
-                    max={remaining ?? 100000}
-                    defaultValue={Math.min(50, remaining ?? 50) || 1}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {remaining === null
-                      ? "No campaign cap is set for this event."
-                      : `${remaining} allocation${remaining === 1 ? "" : "s"} remaining.`}
-                  </p>
+                  <div className="mx-auto max-w-xs space-y-2">
+                    <Input
+                      id="totalAllocations"
+                      name="totalAllocations"
+                      type="number"
+                      min={1}
+                      max={remaining ?? 100000}
+                      defaultValue={Math.min(50, remaining ?? 50) || 1}
+                      required
+                      className="text-center text-base font-semibold tabular-nums"
+                      aria-invalid={Boolean(fieldErrors.totalAllocations)}
+                      aria-describedby={
+                        fieldErrors.totalAllocations
+                          ? "totalAllocations-error"
+                          : "totalAllocations-help"
+                      }
+                      onChange={() => clearFieldError("totalAllocations")}
+                    />
+                    <p
+                      id={
+                        fieldErrors.totalAllocations
+                          ? "totalAllocations-error"
+                          : "totalAllocations-help"
+                      }
+                      className={
+                        fieldErrors.totalAllocations
+                          ? "text-center text-xs text-destructive"
+                          : "text-center text-xs text-muted-foreground"
+                      }
+                    >
+                      {fieldErrors.totalAllocations ??
+                        (remaining === null
+                          ? "Each guest response uses one allocation. No campaign cap is set."
+                          : `${remaining} allocation${remaining === 1 ? "" : "s"} remaining.`)}
+                    </p>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="plusOnesAllowed">Plus-ones allowed</Label>
@@ -757,17 +870,86 @@ function CreateCampaignDialog({
                     min={0}
                     max={20}
                     defaultValue={1}
+                    aria-invalid={Boolean(fieldErrors.plusOnesAllowed)}
+                    aria-describedby={
+                      fieldErrors.plusOnesAllowed
+                        ? "plusOnesAllowed-error"
+                        : undefined
+                    }
+                    onChange={() => clearFieldError("plusOnesAllowed")}
                   />
+                  {fieldErrors.plusOnesAllowed ? (
+                    <p id="plusOnesAllowed-error" className="text-xs text-destructive">
+                      {fieldErrors.plusOnesAllowed}
+                    </p>
+                  ) : null}
                 </div>
               </>
             ) : (
               <>
                 <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Individual links are answered by the guest themselves — the
-                    guest provides their name, email and phone when they respond.
-                  </p>
+                  <Label htmlFor="recipientName">Guest name (optional)</Label>
+                  <Input
+                    id="recipientName"
+                    name="recipientName"
+                    autoComplete="name"
+                    placeholder="Alex Johnson"
+                    aria-invalid={Boolean(fieldErrors.recipientName)}
+                    aria-describedby={
+                      fieldErrors.recipientName ? "recipientName-error" : undefined
+                    }
+                    onChange={() => clearFieldError("recipientName")}
+                  />
+                  {fieldErrors.recipientName ? (
+                    <p id="recipientName-error" className="text-xs text-destructive">
+                      {fieldErrors.recipientName}
+                    </p>
+                  ) : null}
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="recipientEmail">Guest email (optional)</Label>
+                  <Input
+                    id="recipientEmail"
+                    name="recipientEmail"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="alex@example.com"
+                    aria-invalid={Boolean(fieldErrors.recipientEmail)}
+                    aria-describedby={
+                      fieldErrors.recipientEmail ? "recipientEmail-error" : undefined
+                    }
+                    onChange={() => clearFieldError("recipientEmail")}
+                  />
+                  {fieldErrors.recipientEmail ? (
+                    <p id="recipientEmail-error" className="text-xs text-destructive">
+                      {fieldErrors.recipientEmail}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="recipientPhone">Guest phone (optional)</Label>
+                  <Input
+                    id="recipientPhone"
+                    name="recipientPhone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="+1 555 0100"
+                    aria-invalid={Boolean(fieldErrors.recipientPhone)}
+                    aria-describedby={
+                      fieldErrors.recipientPhone ? "recipientPhone-error" : undefined
+                    }
+                    onChange={() => clearFieldError("recipientPhone")}
+                  />
+                  {fieldErrors.recipientPhone ? (
+                    <p id="recipientPhone-error" className="text-xs text-destructive">
+                      {fieldErrors.recipientPhone}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Add guest details to keep this link organized, or leave them blank
+                  and let the guest fill them in when they respond.
+                </p>
               </>
             )}
             <div className="space-y-2 sm:col-span-2">
