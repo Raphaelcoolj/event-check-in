@@ -182,13 +182,6 @@ export const campaignCreateSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.kind === "individual") {
-      if (!data.recipientName) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Recipient name is required for individual invitations.",
-          path: ["recipientName"],
-        });
-      }
       if (data.totalAllocations !== 1) {
         ctx.addIssue({
           code: "custom",
