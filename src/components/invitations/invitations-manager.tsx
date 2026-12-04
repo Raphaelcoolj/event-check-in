@@ -550,7 +550,9 @@ function CreateCampaignDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto px-4 pb-8 sm:px-6 sm:pb-10 sm:max-w-xl sm:rounded-2xl">
+      <DialogContent
+        className="max-h-[calc(100vh-3rem)] overflow-y-auto p-6 sm:p-8 sm:max-w-xl sm:rounded-2xl"
+      >
         <DialogHeader>
           <DialogTitle>New invitation</DialogTitle>
           <DialogDescription>
